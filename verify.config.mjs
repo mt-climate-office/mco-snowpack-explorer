@@ -85,21 +85,21 @@ export default {
   storage: { 'mco-snowpack-info-seen': '1' },
   settleMs: 2000,
   scenarios: [
-    { name: 'gridded-winter', query: '?date=2026-11-02', ready: painted },
-    { name: 'zonal-winter', query: '?date=2026-11-02&view=zonal&huc=4', ready: painted },
-    // A non-default flavor of normals (Empirical) on the zonal view. On the
+    { name: 'gridded-winter', query: '?date=2026-11-02&view=gridded', ready: painted },
+    { name: 'basins-winter', query: '?date=2026-11-02&view=basins&huc=4', ready: painted },
+    // A non-default flavor of normals (Empirical) on the basins view. On the
     // current water year's period: data2 now has only Smoothed for WY2026,
     // so an Empirical WY2026 date logs 404s that are the data's, not the page's.
-    { name: 'zonal-flavor', query: '?date=2026-10-22&view=zonal&huc=4&flavor=empirical', ready: painted },
+    { name: 'basins-flavor', query: '?date=2026-10-22&view=basins&huc=4&flavor=empirical', ready: painted },
     // Basin deep link: the detail panel opens beside the map on the
     // HypsomeSWE plot (a bottom sheet at 390).
-    { name: 'basin-dialog', query: '?date=2026-10-22&view=zonal&huc=4&basin=1002&plot=hypsomeswe', ready: plotShown },
+    { name: 'basin-dialog', query: '?date=2026-10-22&view=basins&huc=4&basin=1002&plot=hypsomeswe', ready: plotShown },
     // Place search with its listbox open (the Gazetteer and the watersheds).
     { name: 'search-list', query: '?date=2026-11-02', ready: searchListOpen },
     // SNOTEL stations over the gridded view, and the ?station= deep link:
     // the detail panel at 1440, the bottom sheet at 390, on a date its plots
     // exist (901_MT_SNTL is in the live stations.parquet).
-    { name: 'snotel', query: '?date=2026-11-02&snotel=on&lng=-111.5&lat=46.0&zoom=6', ready: painted },
+    { name: 'snotel', query: '?date=2026-11-02&view=gridded&snotel=on&lng=-111.5&lat=46.0&zoom=6', ready: painted },
     { name: 'station-deeplink', query: '?date=2026-10-30&station=901_MT_SNTL', ready: stationShown },
     // The phone bar's drawer open (at 1440, the bar itself).
     { name: 'drawer-open', query: '?date=2026-11-02', ready: drawerOpen },
@@ -133,7 +133,7 @@ export default {
     // (left of it) with focus on the drawer, #main inert and the control bar
     // live; Esc closes it back to ☰.
     for (const vp of [{ name: '844x390', width: 844, height: 390, touch: true }, { name: '750x342', width: 750, height: 342, touch: true }]) {
-      const { page, close } = await open('?date=2026-02-15&view=zonal&huc=4', { viewport: vp, ready: painted, timeout: 45000 });
+      const { page, close } = await open('?date=2026-02-15&view=basins&huc=4', { viewport: vp, ready: painted, timeout: 45000 });
       const g = await page.evaluate(() => {
         const R = (el) => el.getBoundingClientRect();
         const nav = R(document.getElementById('navbar'));
@@ -181,10 +181,59 @@ export default {
       await close();
     }
     {
-      const { page, close } = await open('?date=2026-02-15&view=zonal', { ready: painted, timeout: 45000 });
+      const { page, close } = await open('?date=2026-02-15&view=basins', { ready: painted, timeout: 45000 });
       const r = await page.evaluate(() => ({ q: location.search, checked: document.querySelector('#huc-btns input:checked').value,
         first: document.querySelector('#huc-btns input').value }));
-      check('URL: the zonal view defaults to HUC8, listed first, and elides ?huc=', r.checked === '8' && r.first === '8' && !/huc=/.test(r.q), JSON.stringify(r));
+      check('URL: the basins view defaults to HUC8, listed first, and elides ?huc=', r.checked === '8' && r.first === '8' && !/huc=/.test(r.q), JSON.stringify(r));
+      await close();
+    }
+    // State lines (#20): in both views, over the data (the raster and the
+    // watershed fills and lines), under the open basin's outline, and all 107
+    // shared borders and the lower 48's outline loaded, with CARTO's own
+    // country border hidden so the edge is drawn only once. Nothing exposes the map, but every style.load
+    // hands it to MCO.map.firstSymbolLayerId, so the probe wraps that and
+    // switches the theme to catch it, three times: around the whole cycle.
+    for (const q of ['', '&view=gridded']) {
+      const { page, close } = await open(`?date=2026-02-15${q}`, { ready: painted, timeout: 45000 });
+      await page.evaluate(() => {
+        const f = MCO.map.firstSymbolLayerId;
+        MCO.map.firstSymbolLayerId = (m, ...rest) => { window.__probeMap = m; return f(m, ...rest); };
+      });
+      const read = () => page.evaluate(() => {
+        const m = window.__probeMap;
+        if (!m) return { found: false };
+        const ids = m.getStyle().layers.map(l => l.id), at = (id) => ids.indexOf(id);
+        return { found: true, theme: document.documentElement.dataset.theme, at: at('state-line'),
+          vis: m.getLayer('state-line') ? (m.getLayoutProperty('state-line', 'visibility') ?? 'visible') : null,
+          color: m.getLayer('state-line') ? m.getPaintProperty('state-line', 'line-color') : null,
+          swe: at('swe'), fill: at('huc-fill'), line: at('huc-line'), selected: at('huc-selected'),
+          carto: ['boundary_country_outline', 'boundary_country_inner'].map(id => m.getLayer(id) ? m.getLayoutProperty(id, 'visibility') : 'absent') };
+      });
+      const ok = (r) => r.found && r.at > -1 && r.vis === 'visible' && r.at > r.swe && r.at > r.fill && r.at > r.line && r.at < r.selected && r.carto.every(v => v === 'none');
+      const reads = [];
+      for (let i = 0; i < 3; i++) {
+        // Cleared first, so the read waits for the new theme's style.load to
+        // hand the map back rather than catching the old style before setStyle.
+        await page.evaluate(() => { window.__probeMap = null; });
+        await page.click('#btn-theme');
+        await page.waitForFunction(() => window.__probeMap?.getLayer('state-line') && window.__probeMap.isStyleLoaded(), null, { timeout: 20000 }).catch(() => {});
+        reads.push(await read());
+      }
+      const res = await fetch(new URL('data/state-lines.geojson', page.url())).catch(() => null);
+      const fs = res && res.ok ? (await res.json()).features : null;
+      const n = fs ? { borders: fs.filter(f => f.properties.pair !== 'outline').length, outline: fs.filter(f => f.properties.pair === 'outline').length } : `INVALID ${res?.status}`;
+      check(`states (${q ? 'gridded' : 'basins'}): the state line shows over the data and under the open basin in every theme, its color following the theme, from 107 borders and the outline, CARTO's country border hidden`,
+        reads.every(ok) && new Set(reads.map(r => r.color)).size > 1 && n.borders === 107 && n.outline === 1, JSON.stringify({ reads, n }));
+      await close();
+    }
+    // Basins is the default view, listed first and elided from the URL; an
+    // old ?view=zonal link lands on it; ?view=gridded is kept.
+    for (const [q, want, kept] of [['', 'basins', false], ['&view=zonal', 'basins', false], ['&view=gridded', 'gridded', true]]) {
+      const { page, close } = await open(`?date=2026-02-15${q}`, { ready: painted, timeout: 45000 });
+      const r = await page.evaluate(() => ({ q: location.search, checked: document.querySelector('#view-btns input:checked').value,
+        first: document.querySelector('#view-btns input').value, huc: !document.getElementById('huc-group').hidden }));
+      check(`URL: ?date=…${q} opens the ${want} view${kept ? ' and keeps ?view=' : ', listed first, view= elided'}`,
+        r.checked === want && r.first === 'basins' && r.huc === (want === 'basins') && (kept ? /view=gridded/.test(r.q) : !/view=/.test(r.q)), JSON.stringify(r));
       await close();
     }
     {
@@ -219,7 +268,7 @@ export default {
     // On the current water year's period, where every flavor is published
     // (WY2026 has only Smoothed now, so stepping on Fitted found no date).
     {
-      const { page, close } = await open('?date=2026-10-22&view=zonal&huc=2', { ready: painted, timeout: 45000 });
+      const { page, close } = await open('?date=2026-10-22&view=basins&huc=2', { ready: painted, timeout: 45000 });
       const st = () => page.evaluate(() => ({
         open: document.getElementById('detail-sheet').dataset.kind === 'basin' && document.getElementById('detail-sheet').dataset.state !== 'closed',
         basin: new URLSearchParams(location.search).get('basin'),
@@ -258,7 +307,7 @@ export default {
     }
     // The table twin is the keyboard route into a basin: Tab to it, Enter.
     {
-      const { page, close } = await open('?date=2025-10-22&view=zonal&huc=2', { ready: painted, timeout: 45000 });
+      const { page, close } = await open('?date=2025-10-22&view=basins&huc=2', { ready: painted, timeout: 45000 });
       await page.waitForFunction(() => document.querySelectorAll('main table button').length > 5, null, { timeout: 20000 }).catch(() => {});
       await page.focus('main table button[tabindex="0"]');
       await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
@@ -271,13 +320,13 @@ export default {
     // A basin with no snow now and none in its normals has no HypsomeSWE plot:
     // said in words, with a way to the SWE plot.
     {
-      const { page, close } = await open('?date=2026-08-01&view=zonal&huc=2&basin=03&plot=hypsomeswe', { ready: () => !document.getElementById('basin-empty').hidden, timeout: 45000 });
+      const { page, close } = await open('?date=2026-08-01&view=basins&huc=2&basin=03&plot=hypsomeswe', { ready: () => !document.getElementById('basin-empty').hidden, timeout: 45000 });
       const r = await page.evaluate(() => ({ text: document.getElementById('basin-empty').textContent, button: document.querySelector('#basin-empty button')?.textContent }));
       check('basin: a missing HypsomeSWE plot is explained, with Show the SWE plot', /No HypsomeSWE plot/.test(r.text) && r.button === 'Show the SWE plot', JSON.stringify(r));
       await close();
     }
     // Place search: a point stops at zoom 9 so the region stays in view, an
-    // area fits its bounds no closer than 10, a watershed in the zonal view
+    // area fits its bounds no closer than 10, a watershed in the basins view
     // switches to its level, ZIP codes load only once a digit is typed, and
     // focus stays in the field throughout.
     {
@@ -309,7 +358,7 @@ export default {
       await close();
     }
     {
-      const { page, close } = await open('?date=2026-02-15&view=zonal&huc=4', { ready: painted, timeout: 45000 });
+      const { page, close } = await open('?date=2026-02-15&view=basins&huc=4', { ready: painted, timeout: 45000 });
       await page.focus('#search-input');
       await page.keyboard.type('10020008', { delay: 15 });
       await page.waitForFunction(() => /10020008/.test(document.querySelector('#search-list [aria-selected="true"]')?.textContent || ''), null, { timeout: 30000 }).catch(() => {});
@@ -511,7 +560,10 @@ export default {
     {
       // 1920 wide: the bar's segmented radios show above 1760 (app.js SEG_MQ).
       const wide = { name: '1920x1080', width: 1920, height: 1080 };
-      const { page, close } = await open('?date=2026-02-15', { viewport: wide, ready: painted, timeout: 45000 });
+      // The gridded view: the map click below must land on the raster. In
+      // the basins view it opens a watershed's panel, focus moves there, and
+      // the panel's arrows step the date by design.
+      const { page, close } = await open('?date=2026-02-15&view=gridded', { viewport: wide, ready: painted, timeout: 45000 });
       const press = async (key, focus) => {
         const before = await val(page);
         if (focus) await focus();
@@ -561,7 +613,7 @@ export default {
     // The animation's own arrows win in the panel: ← / → step its frames,
     // not the page date (its handler calls preventDefault first).
     {
-      const { page, close } = await open('?date=2026-10-22&view=zonal&huc=4&basin=1002&plot=hypsomeswe', { ready: plotShown, timeout: 45000 });
+      const { page, close } = await open('?date=2026-10-22&view=basins&huc=4&basin=1002&plot=hypsomeswe', { ready: plotShown, timeout: 45000 });
       const ready = await page.evaluate(() => !document.getElementById('basin-anim-group').hidden);
       if (ready) {
         await page.click('#btn-basin-anim');
