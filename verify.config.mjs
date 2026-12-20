@@ -187,6 +187,39 @@ export default {
       check('URL: the basins view defaults to HUC8, listed first, and elides ?huc=', r.checked === '8' && r.first === '8' && !/huc=/.test(r.q), JSON.stringify(r));
       await close();
     }
+    // State lines (#20): in both views, over the data (the raster and the
+    // watershed fills and lines), under the open basin's outline, and all 107
+    // shared borders loaded. Nothing exposes the map, but every style.load
+    // hands it to MCO.map.firstSymbolLayerId, so the probe wraps that and
+    // switches the theme to catch it, three times: around the whole cycle.
+    for (const q of ['', '&view=gridded']) {
+      const { page, close } = await open(`?date=2026-02-15${q}`, { ready: painted, timeout: 45000 });
+      await page.evaluate(() => {
+        const f = MCO.map.firstSymbolLayerId;
+        MCO.map.firstSymbolLayerId = (m, ...rest) => { window.__probeMap = m; return f(m, ...rest); };
+      });
+      const read = () => page.evaluate(() => {
+        const m = window.__probeMap;
+        if (!m) return { found: false };
+        const ids = m.getStyle().layers.map(l => l.id), at = (id) => ids.indexOf(id);
+        return { found: true, theme: document.documentElement.dataset.theme, at: at('state-line'),
+          vis: m.getLayer('state-line') ? (m.getLayoutProperty('state-line', 'visibility') ?? 'visible') : null,
+          color: m.getLayer('state-line') ? m.getPaintProperty('state-line', 'line-color') : null,
+          swe: at('swe'), fill: at('huc-fill'), line: at('huc-line'), selected: at('huc-selected') };
+      });
+      const ok = (r) => r.found && r.at > -1 && r.vis === 'visible' && r.at > r.swe && r.at > r.fill && r.at > r.line && r.at < r.selected;
+      const reads = [];
+      for (let i = 0; i < 3; i++) {
+        await page.click('#btn-theme');
+        await page.waitForFunction(() => window.__probeMap?.getLayer('state-line') && window.__probeMap.isStyleLoaded(), null, { timeout: 20000 }).catch(() => {});
+        reads.push(await read());
+      }
+      const res = await fetch(new URL('data/state-lines.geojson', page.url())).catch(() => null);
+      const n = res && res.ok ? (await res.json()).features?.length : `INVALID ${res?.status}`;
+      check(`states (${q ? 'gridded' : 'basins'}): the state line shows over the data and under the open basin in every theme, its color following the theme, from 107 borders`,
+        reads.every(ok) && new Set(reads.map(r => r.color)).size > 1 && n === 107, JSON.stringify({ reads, n }));
+      await close();
+    }
     // Basins is the default view, listed first and elided from the URL; an
     // old ?view=zonal link lands on it; ?view=gridded is kept.
     for (const [q, want, kept] of [['', 'basins', false], ['&view=zonal', 'basins', false], ['&view=gridded', 'gridded', true]]) {

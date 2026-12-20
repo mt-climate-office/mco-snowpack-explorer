@@ -617,6 +617,22 @@
       }, before);
     }
 
+    // State lines (data/state-lines.geojson, by scripts/build-states.sh): only
+    // the borders the lower 48 and DC share, as on the sustainable-fsa LFP
+    // Explorer, so a reader can tell which state a watershed or a stretch of
+    // raster is in (#20). The coast and the national border are the basemap's.
+    // Always on, in both views: over the data, under the open basin's
+    // outline, the stations and the labels. The kit's stateLine paint, read
+    // on every style.load, so a theme switch follows.
+    if (!map.getSource('states')) map.addSource('states', { type: 'geojson', data: 'data/state-lines.geojson' });
+    if (!map.getLayer('state-line')) {
+      map.addLayer({
+        id: 'state-line', type: 'line', source: 'states',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: MCO.map.overlayPaints().stateLine,
+      }, 'huc-focus');
+    }
+
     // The edge of the SNODAS grid (data/snodas-domain.geojson, traced from the
     // grid's own NoData mask by scripts/build-domain.sh), outlined in the
     // gridded view so a blank area outside it doesn't read as "no snow".

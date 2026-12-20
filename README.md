@@ -40,7 +40,7 @@ Defaults are left out of the URL.
 - Stations: `https://data2.climate.umt.edu/snotel/`, written by [mco-snotel](https://github.com/mt-climate-office/mco-snotel).
 - Both are read in layout v1. The key layout is in mco-snotel's `docs/bucket-layout.md`.
 - The map's date D shows SNOTEL's D − 1. NRCS stamps a day's value at its end.
-- Places, ski areas and the SNODAS edge are in `data/`, rebuilt by `scripts/`.
+- Places, ski areas, state lines and the SNODAS edge are in `data/`, rebuilt by `scripts/`.
 - `data/ski/` is © OpenStreetMap contributors, under the ODbL.
 
 ## Tests
