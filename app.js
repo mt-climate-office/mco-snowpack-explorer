@@ -2961,8 +2961,8 @@
   // Method detail lives here, not in the info dialog (VOICE: plain words
   // first, method last). From the normals README published beside the data.
   const FLAVOR_DESC = {
-    smoothed:  'A zero-adjusted gamma distribution, fit to every day of the reference record at once. Its parameters change smoothly through the snow year, by cyclic P-splines. Neighbouring days share information, so one date\'s normal does not jump from the next.',
-    fitted:    'A zero-inflated gamma distribution, fit separately for each calendar day by L-moments. It smooths over sparse records and can extrapolate beyond observed extremes. Pixels with fewer than four snowy reference years use the empirical distribution.',
+    smoothed:  'A zero-inflated gamma distribution whose inputs are smoothed through the snow year. Each day\'s share of bare years, and the mean and L-CV of its snowy years, are fit across the water year with cyclic P-splines, then turned into gamma parameters by L-moments as for Fitted. Nearby days share information, so one date\'s normal does not jump from the next.',
+    fitted:    'A zero-inflated gamma distribution, fit separately for each calendar day by L-moments. It smooths over sparse records and can extrapolate beyond observed extremes. Where fewer than four reference years had snow, it uses the empirical distribution instead.',
     empirical: 'The reference years for that calendar day, with no fitted curve. This year is ranked directly against them. It cannot rank beyond the highest or lowest year on record.',
   };
   const ZERO_NOTE = 'All three count bare ground separately. Zero SWE ranks at the middle of the reference years that were also bare. A place that is always bare on that date reads 50.';

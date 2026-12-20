@@ -287,7 +287,8 @@ export default {
       // ends the window); page.focus() presses none.
       await page.waitForTimeout(1100);
       await page.focus('#detail-flavor-btns input:checked');
-      await page.keyboard.press('ArrowRight'); await page.waitForTimeout(800);
+      // Smoothed is last (Empirical, Fitted, Smoothed), so ← reaches Fitted.
+      await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(800);
       const fl = await st();
       check('basin: Normals in the panel moves the navbar control and the URL', fl.navFlavor === 'fitted' && fl.flavor === 'fitted', JSON.stringify(fl));
       await page.focus('#btn-detail-next'); await page.keyboard.press('Enter');
@@ -581,12 +582,13 @@ export default {
       check('arrows: with a modifier they do nothing', mod.after === mod.before, JSON.stringify(mod));
       const field = await press('ArrowRight', () => page.focus('#date-input'));
       check('arrows: in the date field they are the field\'s', field.after === field.before, JSON.stringify(field));
-      const radio = await press('ArrowRight', () => page.focus('#flavor-btns input:checked'));
+      // Smoothed is last (Empirical, Fitted, Smoothed), so ← reaches Fitted.
+      const radio = await press('ArrowLeft', () => page.focus('#flavor-btns input:checked'));
       const flavor = await page.evaluate(() => document.querySelector('#flavor-btns input:checked').value);
       check('arrows: on a radio reached by keyboard they move the choice, not the date', radio.after === radio.before && flavor === 'fitted', JSON.stringify({ ...radio, flavor }));
       // Back to Smoothed: data2 has no Fitted WY2026 percentiles, and on
       // Fitted the page can't move to 2026-02-14 by any control.
-      await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(1500);
+      await page.keyboard.press('ArrowRight'); await page.waitForTimeout(1500);
       const mapKb = await press('ArrowRight', () => page.focus('#map canvas'));
       check('arrows: on the map reached by keyboard they pan', mapKb.after === mapKb.before, JSON.stringify(mapKb));
       // A click on a map that already has keyboard focus fires no focusin,

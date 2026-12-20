@@ -481,22 +481,23 @@
     </div>
 
     <!-- Which normals every percentile is read against (mco-snodas's three
-         flavors). Smoothed is the default. -->
+         flavors), from data to model as the help lists them: Empirical,
+         Fitted, Smoothed. Smoothed is the default. -->
     <div class="control-group seg-group">
       <span class="control-label" aria-hidden="true">Normals</span>
       <fieldset class="seg-btns is-radio" id="flavor-btns">
         <legend class="sr-only">Normals</legend>
-        <label class="nav-btn seg-btn"><input type="radio" name="flavor" value="smoothed" checked>Smoothed</label>
-        <label class="nav-btn seg-btn"><input type="radio" name="flavor" value="fitted">Fitted</label>
         <label class="nav-btn seg-btn"><input type="radio" name="flavor" value="empirical">Empirical</label>
+        <label class="nav-btn seg-btn"><input type="radio" name="flavor" value="fitted">Fitted</label>
+        <label class="nav-btn seg-btn"><input type="radio" name="flavor" value="smoothed" checked>Smoothed</label>
       </fieldset>
     </div>
     <div class="control-group select-group">
       <label class="control-label" for="flavor-select">Normals</label>
       <select class="nav-select" id="flavor-select" hidden>
-        <option value="smoothed">Smoothed</option>
-        <option value="fitted">Fitted</option>
         <option value="empirical">Empirical</option>
+        <option value="fitted">Fitted</option>
+        <option value="smoothed" selected>Smoothed</option>
       </select>
     </div>
   </div>
@@ -662,9 +663,9 @@
         <span class="control-label" aria-hidden="true">Normals</span>
         <fieldset class="seg-btns is-radio" id="detail-flavor-btns">
           <legend class="sr-only">Normals</legend>
-          <label class="nav-btn seg-btn"><input type="radio" name="detail-flavor" value="smoothed" checked>Smoothed</label>
-          <label class="nav-btn seg-btn"><input type="radio" name="detail-flavor" value="fitted">Fitted</label>
           <label class="nav-btn seg-btn"><input type="radio" name="detail-flavor" value="empirical">Empirical</label>
+          <label class="nav-btn seg-btn"><input type="radio" name="detail-flavor" value="fitted">Fitted</label>
+          <label class="nav-btn seg-btn"><input type="radio" name="detail-flavor" value="smoothed" checked>Smoothed</label>
         </fieldset>
       </div>
       <div class="control-group" data-basin-only>
@@ -772,16 +773,16 @@
         <li><strong>W0–W4</strong>, light to dark blue: more snow than usual.</li>
       </ul>
       <details>
-        <summary>Smoothed, Fitted or Empirical?</summary>
-        <p>Each choice turns past years into a normal range for the date.</p>
+        <summary>Empirical, Fitted or Smoothed?</summary>
         <ul>
-          <li><strong>Smoothed</strong> is the default. It fits one curve through the whole snow year.
-              It changes least from day to day.</li>
-          <li><strong>Fitted</strong> fits a curve to each calendar day alone.</li>
-          <li><strong>Empirical</strong> ranks this year directly against past years. It is the noisiest.
-              It cannot rank beyond the record.</li>
+          <li><strong>Empirical</strong> ranks this year against the same date in past years.
+              It can't rank beyond the record.</li>
+          <li><strong>Fitted</strong> fits a zero-inflated gamma distribution to each day's
+              historical record, so it can rank beyond the record.</li>
+          <li><strong>Smoothed</strong>, the default, smooths each day's chance of bare ground and
+              its snowy years' mean and relative spread through the snow year with a spline, then
+              builds the same distribution from them, so the normal changes little from day to day.</li>
         </ul>
-        <p>The three differ most early and late in the season and at low elevations.</p>
       </details>
     </div>
 
