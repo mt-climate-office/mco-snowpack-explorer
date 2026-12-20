@@ -204,7 +204,7 @@
        an ID selector outbids the kit's class and would strand the toggle
        hidden. */
     /* kit-override: 160px, not the kit's 220px, and 130px at the 1400 rung
-       (HOUSE-STYLE §3: "search narrowed"). With the zonal view's three
+       (HOUSE-STYLE §3: "search narrowed"). With the basins view's three
        groups and the date stepper this bar is short of room above 1060px. */
     .mco-search .mco-search-input { width: 160px; padding-right: 30px; }
     /* kit-override: the 1400 rung's narrower field (above). */
@@ -326,8 +326,8 @@
     /* ── Responsive ────────────────────────────────────────────────────────── */
     /* Breakpoints 1400 (labels) / 1060 (chrome) / 750 (brand lockup) are the
        kit's ladder; segmented → select is this app's own 1760 (app.js SEG_MQ),
-       where the zonal bar with search stops fitting as buttons. Where the
-       full bar won't fit in one row (the zonal view's three groups below
+       where the basins bar with search stops fitting as buttons. Where the
+       full bar won't fit in one row (the basins view's three groups below
        about 1060px, any view below about 1000px), the kit folds it (kit
        0.21.1 fold-to-fit): the phone bar, its ☰ drawer, and the date stepper
        in the bottom control bar (kit 1.0.0). */
@@ -442,15 +442,15 @@
       <span class="control-label" aria-hidden="true">View</span>
       <fieldset class="seg-btns is-radio" id="view-btns">
         <legend class="sr-only">Map view</legend>
-        <label class="nav-btn seg-btn"><input type="radio" name="view" value="gridded" checked>Gridded</label>
-        <label class="nav-btn seg-btn"><input type="radio" name="view" value="zonal">Zonal</label>
+        <label class="nav-btn seg-btn"><input type="radio" name="view" value="basins" checked>Basins</label>
+        <label class="nav-btn seg-btn"><input type="radio" name="view" value="gridded">Gridded</label>
       </fieldset>
     </div>
     <div class="control-group select-group">
       <label class="control-label" for="view-select">View</label>
       <select class="nav-select" id="view-select" hidden>
+        <option value="basins">Basins</option>
         <option value="gridded">Gridded</option>
-        <option value="zonal">Zonal</option>
       </select>
     </div>
 
@@ -622,7 +622,7 @@
      the bar, with the bar and the date control bar still live.
      It shows one thing at a time, a SNOTEL station (click a station, or
      Enter on its row in the table twin) or a watershed (click one in the
-     zonal view, or Enter on its row). Above compact it is not modal: the
+     basins view, or Enter on its row). Above compact it is not modal: the
      map stays usable beside it. Date and normals are the page's own state, so
      changing them here moves the map too; the plot type and the animation
      are the watershed's. Opening pushes a history entry, so Back closes it.
@@ -785,7 +785,7 @@
       <ul>
         <li><strong>Search</strong> a place, watershed, ski area or ZIP code.</li>
         <li>Step the <strong>Date</strong> with ‹ and ›.</li>
-        <li>Tap the map for its percentile, or a <strong>Zonal</strong> watershed for its plots.</li>
+        <li>Tap the map for its percentile, or a <strong>Basins</strong> watershed for its plots.</li>
         <li>Tap <strong>SNOTEL</strong>, then a station, for its plot.</li>
         <li>Keys: <kbd>/</kbd> search, <kbd>←</kbd> <kbd>→</kbd> change the day, <kbd>Esc</kbd> close.
             Add <code>?kbd=off</code> to the address to turn off <kbd>/</kbd> and the arrows.</li>

@@ -18,10 +18,10 @@
    ========================================================================== */
 
 // Architecture overview:
-//   - Gridded view: renders a COG raster tile layer via the custom cog:// MapLibre protocol.
-//   - Zonal view: renders HUC watershed polygons colored by aggregated SWE percentile.
+//   - Basins view (the default): renders HUC watershed polygons colored by aggregated SWE percentile.
 //     Boundaries are loaded from FlatGeobuf (cached in Cache API across sessions).
 //     Percentiles are loaded from Parquet (cached in memory per date).
+//   - Gridded view: renders a COG raster tile layer via the custom cog:// MapLibre protocol.
 //     Feature state drives the fill color so geometry is only uploaded once per level.
 //   - Layer order (back → front): swe → huc-fill → hillshade → huc-line → labels
 
@@ -107,7 +107,13 @@
   // [first, last] reference water years of a period key.
   const periodYears = (p) => { const m = PERIOD_RE.exec(p || ''); return m ? [m[1], m[2]] : null; };
 
-  const VIEWS      = ['gridded', 'zonal'];
+  // The basins view is the default and listed first. Its data still lives
+  // under the bucket's zonal/ prefix; only the view's name changed, and an
+  // old ?view=zonal link lands on it.
+  const VIEWS        = ['basins', 'gridded'];
+  const DEFAULT_VIEW = 'basins';
+  const OLD_VIEW     = { zonal: 'basins' };
+  const asView = (v) => (VIEWS.includes(v) ? v : OLD_VIEW[v] || null);
   const HUC_LEVELS = [2, 4, 6, 8];
   const LS_INFO_SEEN     = 'mco-snowpack-info-seen';
   const LS_INFO_SEEN_OLD = 'mco-snodas-info-seen';   // pre-0.18 key, still honoured
@@ -191,8 +197,8 @@
   const periodFor = (d) => rolePeriod(snodasManifest, waterYear(d));
   const askedDate = isIsoDate(urlParams.get('date')) ? urlParams.get('date') : null;
   let currentDate     = askedDate || latestDate;
-  let currentView     = VIEWS.includes(getLower('view')) ? getLower('view') : 'gridded';
-  // HUC8, the finest level, is the zonal view's default.
+  let currentView     = asView(getLower('view')) || DEFAULT_VIEW;
+  // HUC8, the finest level, is the basins view's default.
   const DEFAULT_HUC = 8;
   let currentHucLevel = (() => { const v = parseInt(urlParams.get('huc'), 10); return HUC_LEVELS.includes(v) ? v : DEFAULT_HUC; })();
   // ?method=zig|ecdf is how the flavor was spelled before it had a control,
@@ -286,15 +292,13 @@
   // Mirror state into the query string (HOUSE-STYLE §4). The date is always
   // written: its default is "the latest available", so a link without it
   // would show a different day tomorrow. Everything else is elided at its
-  // default — the gridded view, Smoothed normals, the default extent
+  // default — the basins view, Smoothed normals, the default extent
   // (cameraParamsIfDefault), and the theme a visitor with no choice would get
   // (MCO.osTheme()). A legacy ?method= is not carried forward.
   function writeUrl({ push = false, state } = {}) {
     const params = { date: currentDate };
-    if (currentView === 'zonal') {
-      params.view = 'zonal';
-      if (currentHucLevel !== DEFAULT_HUC) params.huc = currentHucLevel;
-    }
+    if (currentView !== DEFAULT_VIEW) params.view = currentView;
+    if (currentView === 'basins' && currentHucLevel !== DEFAULT_HUC) params.huc = currentHucLevel;
     if (currentFlavor !== DEFAULT_FLAVOR) params.flavor = currentFlavor;
     if (currentBasin) {
       params.basin = currentBasin.huc;
@@ -319,7 +323,7 @@
   // shared state; the canonical link stays the static one in index.html.
   function updateMeta() {
     const dateFmt = MCO.formatDateStr(currentDate);
-    const where = currentView === 'zonal' ? `HUC${currentHucLevel} watersheds` : 'the contiguous United States';
+    const where = currentView === 'basins' ? `HUC${currentHucLevel} watersheds` : 'the contiguous United States';
     const desc = `Snow water equivalent percentiles for ${where} on ${dateFmt}, against ${flavorName().toLowerCase()}, from NOAA SNODAS. `
                + 'A service of the Montana Climate Office.';
     MCO.setPageTitle({ short: 'Snowpack', family: 'MCO', detail: dateFmt });
@@ -520,7 +524,7 @@
     if (!_layersAdded) return;
     addCustomLayers();
     _hucSourceLevel = null;   // the HUC source was recreated empty — force a full reload
-    if (currentView === 'zonal') setHucLayer();
+    if (currentView === 'basins') setHucLayer();
   });
 
   const HUC_LAYERS = ['huc-fill', 'huc-line', 'huc-focus', 'huc-selected'];
@@ -791,12 +795,12 @@
 
     // Restore visibility for current view
     setGriddedVisible(currentView === 'gridded');
-    const zonalVis = currentView === 'zonal' ? 'visible' : 'none';
-    for (const id of HUC_LAYERS) map.setLayoutProperty(id, 'visibility', zonalVis);
+    const basinsVis = currentView === 'basins' ? 'visible' : 'none';
+    for (const id of HUC_LAYERS) map.setLayoutProperty(id, 'visibility', basinsVis);
   }
 
   // The progress bar over the map for the slow steps: the date probe, the
-  // watershed boundaries and the zonal table. Never shown for a fast load.
+  // watershed boundaries and the basins table. Never shown for a fast load.
   const loading = MCO.loading(mainEl, { label: 'Loading snowpack data', place: 'over' });
 
   map.on('load', async () => {
@@ -825,15 +829,15 @@
     addCustomLayers();
     _layersAdded = true;
 
-    // Preload all FGB boundary files in the background so zonal view is instant
+    // Preload all FGB boundary files in the background so the basins view is instant
     preloadFgb();
 
     // Apply initial view state.
     // Build _initReady: a promise that resolves only when the first data layer
     // is genuinely ready to render (geometry + colors applied).
-    //   • Zonal  → await setHucLayer() (FGB fetch + parquet + feature states)
+    //   • Basins  → await setHucLayer() (FGB fetch + parquet + feature states)
     //   • Gridded → triggerRepaint to issue COG tile requests, then await idle
-    const _initReady = currentView === 'zonal'
+    const _initReady = currentView === 'basins'
       ? setHucLayer()
       : new Promise(r => { map.triggerRepaint(); map.once('idle', r); });
 
@@ -879,7 +883,7 @@
   function refreshLayers() {
     if (!_layersAdded) return;
     setSweLayer(currentDate);
-    if (currentView === 'zonal') setHucLayer();
+    if (currentView === 'basins') setHucLayer();
     updateSnotel();
   }
 
@@ -998,7 +1002,7 @@
     });
   }
 
-  // Preload all FGB boundary files in the background so zonal view is instant
+  // Preload all FGB boundary files in the background so the basins view is instant
   function preloadFgb() {
     for (const lvl of HUC_LEVELS) loadFgb(lvl).catch(() => {});   // silent — retried on demand
   }
@@ -1048,7 +1052,7 @@
       // ── Steps 1–2: FGB geometry (once per level) and the Parquet table ──
       const [features, zonalData] = await Promise.all([loadFgb(level), loadZonal(date, currentFlavor)]);
       // A newer call (another date step, another level) has taken over.
-      if (seq !== _hucSeq || currentView !== 'zonal') return;
+      if (seq !== _hucSeq || currentView !== 'basins') return;
 
       // ── Step 3: push geometry to source only when the level changes ──
       if (_hucSourceLevel !== level) {
@@ -1081,7 +1085,7 @@
   }
 
   // ── Table twin (HOUSE-STYLE §5.2) ─────────────────────────────────────────
-  // The zonal view is canvas data: the twin gives a screen-reader user every
+  // The basins view is canvas data: the twin gives a screen-reader user every
   // drawn watershed and its percentile (the kit caps it at 500 rows; HUC8 has
   // more, and the overflow row says so). The gridded raster has no tabular
   // form — its AT path is the click-to-pin reading — so the twin is empty
@@ -1113,15 +1117,15 @@
     _twinRows = rows || [];
     twin.render(_twinRows, { selected: _selectedHuc });
     mapEl.setAttribute('aria-label', rows
-      ? `SWE percentile map, zonal view, HUC${currentHucLevel} watersheds, ${MCO.formatDateStr(currentDate)}, ${flavorName().toLowerCase()}. Click a watershed for its plots. The data is in the table that follows.`
+      ? `SWE percentile map, basins view, HUC${currentHucLevel} watersheds, ${MCO.formatDateStr(currentDate)}, ${flavorName().toLowerCase()}. Click a watershed for its plots. The data is in the table that follows.`
       : 'SWE percentile map, gridded view. Click or tap the map to hear the percentile at that point.');
   }
-  if (currentView !== 'zonal') renderTwin(null);
+  if (currentView !== 'basins') renderTwin(null);
 
   // ── View and HUC level ────────────────────────────────────────────────────
   // Radio fieldsets with <select> twins, one source of truth each:
   // MCO.initSegmentedFallback. The twins take over below 1760px, not the
-  // ladder's 1400: the zonal view's bar (search, date, three groups and the
+  // ladder's 1400: the basins view's bar (search, date, three groups and the
   // SNOTEL toggle, labels still shown above 1400) needs about 1,720px as
   // buttons, and wrapped to a second row between 1400 and that.
   const hucGroup = document.getElementById('huc-group');
@@ -1147,7 +1151,7 @@
   viewCtl.set(currentView);
   hucCtl.set(String(currentHucLevel));
   flavorCtl.set(currentFlavor);
-  hucGroup.hidden = currentView !== 'zonal';
+  hucGroup.hidden = currentView !== 'basins';
 
   function setHucLevel(lvl, { silent = false } = {}) {
     if (lvl === currentHucLevel) return;
@@ -1176,14 +1180,14 @@
     if (v === currentView) return;
     currentView = v;
     viewCtl.set(v);
-    hucGroup.hidden = v !== 'zonal';
+    hucGroup.hidden = v !== 'basins';
     if (!silent) {
       writeUrl();
-      MCO.announce(v === 'zonal' ? `Zonal view, HUC${currentHucLevel} watersheds` : 'Gridded view');
+      MCO.announce(v === 'basins' ? `Basins view, HUC${currentHucLevel} watersheds` : 'Gridded view');
     }
     if (!_layersAdded) return;
     if (v === 'gridded') {
-      _hucSeq++;            // abandon a zonal load still in flight
+      _hucSeq++;            // abandon a basins load still in flight
       loading.done();
       emptyEl.hidden = true;
       renderTwin(null);
@@ -1220,12 +1224,12 @@
     }
     const d = params.get('date');
     if (isIsoDate(d) && d !== currentDate) setDate(d, { silent: true });
-    const v = (params.get('view') || 'gridded').toLowerCase();
+    const v = asView((params.get('view') || DEFAULT_VIEW).toLowerCase());
     const lvl = parseInt(params.get('huc'), 10);
     if (HUC_LEVELS.includes(lvl)) setHucLevel(lvl, { silent: true });
     const f = asFlavor((params.get('flavor') || DEFAULT_FLAVOR).toLowerCase());
     if (f) setFlavor(f, { silent: true });
-    if (VIEWS.includes(v)) setView(v, { silent: true });
+    if (v) setView(v, { silent: true });
     const t = (params.get('plot') || DEFAULT_PLOT).toLowerCase();
     if (PLOT_TYPES[t]) setPlotType(t, { silent: true });
     const a = params.get('anim');
@@ -1240,10 +1244,10 @@
   // ── Hover tooltip ─────────────────────────────────────────────────────────
   // What a basin plot's title and subtitle say, for whatever is under the
   // pointer, against the current flavor:
-  //   Duncan River (HUC: 17010109)        ← zonal only
+  //   Duncan River (HUC: 17010109)        ← basins only
   //   March 30, 2026
   //   148% of Normal (~90th percentile)
-  //   SWE 81 mm (3.2 in)                  ← gridded; zonal: SWE 310K acre-feet
+  //   SWE 81 mm (3.2 in)                  ← gridded; basins: SWE 310K acre-feet
   // App-owned rather than MCO.map.initCursorTooltip: the gridded reading is
   // an async raster sample, not a rendered feature. The lines are spans set
   // with textContent, in the kit's tooltip classes.
@@ -1322,7 +1326,7 @@
     const st = stationAt(e.point);
     map.getCanvas().style.cursor = st ? 'pointer' : '';
     if (st) { showTooltip(stationReading(st), e); return; }
-    if (currentView === 'zonal') {
+    if (currentView === 'basins') {
       const hits = map.queryRenderedFeatures(e.point, { layers: ['huc-fill'] });
       if (hits.length) showTooltip(zonalReading(hits[0]), e);
       else tooltip.classList.remove('visible');
@@ -1343,7 +1347,7 @@
   map.on('click', async (e) => {
     const st = stationAt(e.point);
     if (st) { openStation(st.id); return; }
-    if (currentView === 'zonal') {
+    if (currentView === 'basins') {
       const hits = map.queryRenderedFeatures(e.point, { layers: ['huc-fill'] });
       if (!hits.length) return;
       openBasin(String(hits[0].properties.huc));
@@ -1682,7 +1686,7 @@
   // ── Opening and closing ──
   // Opening is drill-down (HOUSE-STYLE §4): the first step pushes a history
   // entry marked {mcoDetail}, so Back closes the panel; changes made while
-  // it is open replace that entry. A basin opens the zonal view at its own
+  // it is open replace that entry. A basin opens the basins view at its own
   // level, so the outline beside the panel is the watershed it shows.
   async function openBasin(huc, { push = true } = {}) {
     huc = String(huc);
@@ -1693,7 +1697,7 @@
     if (!feature) { showToast(`No HUC${level} watershed ${huc} was found.`); return; }
     const wasOpen = showDetail('basin');
     currentBasin = { huc, name: feature.properties.name || `HUC${level} ${huc}`, level };
-    if (currentView !== 'zonal') setView('zonal', { silent: true });
+    if (currentView !== 'basins') setView('basins', { silent: true });
     if (level !== currentHucLevel) setHucLevel(level, { silent: true });
     setSelected(huc);
     setSearchHit(null);   // the basin's own outline takes over
@@ -2069,7 +2073,7 @@
     if (logoImg) ctx.drawImage(logoImg, PAD, (TITLE_H - logoH) / 2, logoW, logoH);
     const textX = PAD + (logoImg ? logoW + px(12) : 0);
 
-    const viewLabel   = currentView === 'gridded' ? 'Gridded' : `Zonal · HUC${currentHucLevel}`;
+    const viewLabel   = currentView === 'gridded' ? 'Gridded' : `Basins · HUC${currentHucLevel}`;
 
     ctx.fillStyle = C.text;
     ctx.font = `600 ${px(14)}px ${UI}`;
@@ -2860,7 +2864,7 @@
     }
     if (rec.huc) {
       const level = rec.huc.length;
-      if (currentView === 'zonal' && level !== currentHucLevel) setHucLevel(level);
+      if (currentView === 'basins' && level !== currentHucLevel) setHucLevel(level);
       setSearchHit({ type: 'Feature', properties: {}, geometry: rec.geometry });
     } else if (rec.point) {
       setSearchHit({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: rec.point } });
@@ -2957,15 +2961,15 @@
       timeZone: MCO.TZ, month: 'long', day: 'numeric', year: 'numeric',
       hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
     });
-    const hucText = currentView === 'zonal'
+    const hucText = currentView === 'basins'
       ? `This view shows HUC${currentHucLevel} watersheds.`
-      : 'The zonal view shows HUC levels 2, 4, 6 and 8.';
+      : 'The basins view shows HUC levels 2, 4, 6 and 8.';
 
     document.getElementById('provenance-content').replaceChildren(
       section('Gridded data', h('p', {},
         link(SNODAS_URL, 'NOAA SNODAS'),
         ', the Snow Data Assimilation System, estimates snow water equivalent once a day. It covers the contiguous United States on a 1 km grid. Its record starts in late 2003.')),
-      section('Zonal data', h('p', {},
+      section('Basin data', h('p', {},
         'Watershed boundaries are from the ', link(WBD_URL, 'USGS Watershed Boundary Dataset'), `. ${hucText}`)),
       section(methodLabel, h('p', { textContent: FLAVOR_DESC[prov.flavor] || '' }), h('p', { textContent: ZERO_NOTE }),
         h('p', {}, 'The full method: ', link(NORMALS_DOC, 'SWE normals and percentiles'), '.')),

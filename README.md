@@ -22,8 +22,8 @@ Defaults are left out of the URL.
 | Parameter | Values | What it does |
 |---|---|---|
 | `date` | `YYYY-MM-DD` | The day shown. Default: the newest published date. |
-| `view` | `gridded`, `zonal` | Grid cells or watersheds. Default `gridded`. |
-| `huc` | `8`, `6`, `4`, `2` | Watershed level in the zonal view. Default `8`. |
+| `view` | `basins`, `gridded` | Watersheds or grid cells. Default `basins`. An old `zonal` link opens `basins`. |
+| `huc` | `8`, `6`, `4`, `2` | Watershed level in the basins view. Default `8`. |
 | `flavor` | `smoothed`, `fitted`, `empirical` | Which normals. Default `smoothed`. Old `method` and `flavor` names are rewritten. |
 | `basin` | a HUC code, e.g. `1002` | Opens that watershed's plots. |
 | `plot` | `swe`, `hypsomeswe` | The plot shown with `basin`. Default `swe`. |

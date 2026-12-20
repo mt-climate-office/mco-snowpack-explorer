@@ -8,7 +8,7 @@
  *   2. The page. It is served from this checkout and opened in Chromium,
  *      with its data requests to https://data2.climate.umt.edu/{snodas,snotel}/
  *      answered from the source you name. It must boot on the manifests'
- *      date and draw the gridded map, the zonal map, a basin's plots and
+ *      date and draw the gridded map, the basins map, a basin's plots and
  *      tables, an animation, the SNOTEL stations and a station's plot, with
  *      no request to an old (layout v0) key, no failed data request, a clean
  *      console and no serious or critical axe violation.
@@ -288,7 +288,7 @@ console.log('\nThe page:');
 // Gridded view, on the manifests' date by default.
 {
   // Over the West, where there is snow to color even early in the season.
-  const { ctx, page, errors, data, ok } = await open('?lng=-113.5&lat=45.5&zoom=5.5', { ready: painted });
+  const { ctx, page, errors, data, ok } = await open('?view=gridded&lng=-113.5&lat=45.5&zoom=5.5', { ready: painted });
   const date = await page.evaluate(() => document.getElementById('date-input').value);
   check('[gridded] boots on the manifests\' date', date === D, `${date} vs ${D}`);
   check('[gridded] the percentile raster paints', ok);
@@ -310,18 +310,18 @@ console.log('\nThe page:');
   await ctx.close();
 }
 
-// Zonal view: boundaries per level, the day's table, the twin and the hover.
+// Basins view: boundaries per level, the day's table, the twin and the hover.
 {
-  const { ctx, page, errors, data, ok } = await open(`?date=${D}&view=zonal&huc=4`, {
+  const { ctx, page, errors, data, ok } = await open(`?date=${D}&view=basins&huc=4`, {
     ready: () => [...document.querySelectorAll('table')].find(t => /^Watershed/.test(t.caption?.textContent || ''))?.tBodies[0]?.rows.length > 10 });
-  check('[zonal] the watershed table twin fills', ok);
-  check('[zonal] reads zonal/zones_huc4.fgb', asked(data, /^snodas\/zonal\/zones_huc4\.fgb$/));
-  check('[zonal] reads the day\'s zonal_day table', asked(data, new RegExp(`^snodas/zonal/daily/zones/${P}/${D}/zones_swe_${P}_smoothed_${D}\\.parquet$`)));
+  check('[basins] the watershed table twin fills', ok);
+  check('[basins] reads zonal/zones_huc4.fgb', asked(data, /^snodas\/zonal\/zones_huc4\.fgb$/));
+  check('[basins] reads the day\'s zonal_day table', asked(data, new RegExp(`^snodas/zonal/daily/zones/${P}/${D}/zones_swe_${P}_smoothed_${D}\\.parquet$`)));
   const ranked = await page.evaluate(() => [...([...document.querySelectorAll('table')].find(t => /^Watershed/.test(t.caption?.textContent || ''))?.tBodies[0]?.rows || [])]
     .filter(r => /\d(st|nd|rd|th)/.test(r.textContent)).length);
-  check('[zonal] watersheds carry a percentile', ranked > 0, `${ranked} rows`);
-  check('[zonal] console clean', real(errors).length === 0, real(errors).slice(0, 2).join(' | '));
-  dataChecks('zonal', data);
+  check('[basins] watersheds carry a percentile', ranked > 0, `${ranked} rows`);
+  check('[basins] console clean', real(errors).length === 0, real(errors).slice(0, 2).join(' | '));
+  dataChecks('basins', data);
   await ctx.close();
 }
 
@@ -330,7 +330,7 @@ console.log('\nThe page:');
 {
   const plotShown = () => { const i = document.getElementById('basin-img');
     return document.getElementById('detail-sheet').dataset.kind === 'basin' && !i.hidden && i.complete && i.naturalWidth > 100; };
-  const { ctx, page, errors, data, ok } = await open(`?date=${D}&view=zonal&huc=${BASIN.length}&basin=${BASIN}&plot=swe`, { ready: plotShown });
+  const { ctx, page, errors, data, ok } = await open(`?date=${D}&view=basins&huc=${BASIN.length}&basin=${BASIN}&plot=swe`, { ready: plotShown });
   check(`[basin] the SWE plot for ${BASIN} shows`, ok);
   check('[basin] it is the v1 plot key', asked(data, new RegExp(`^snodas/zonal/daily/plots/${P}/${D}/smoothed/${BASIN}_swe_${P}_smoothed_${D}\\.png$`)));
   const facts = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#basin-table tr')].map(r => [r.cells[0]?.textContent || r.querySelector('th')?.textContent, r.querySelector('td')?.textContent])));
@@ -365,7 +365,7 @@ console.log('\nThe page:');
 
 // The water-year animation, where one is listed.
 if (ANIM) {
-  const { ctx, page, errors, data } = await open(`?date=${D}&view=zonal&huc=${BASIN.length}&basin=${BASIN}&anim=${ANIM.wy}`,
+  const { ctx, page, errors, data } = await open(`?date=${D}&view=basins&huc=${BASIN.length}&basin=${BASIN}&anim=${ANIM.wy}`,
     { ready: () => document.getElementById('basin-video').getAttribute('src') || !document.getElementById('basin-empty').hidden });
   const r = await page.evaluate(() => ({ src: document.getElementById('basin-video').getAttribute('src') || '', empty: document.getElementById('basin-empty').textContent }));
   check(`[animation] water year ${ANIM.wy} for ${BASIN} is found at its v1 key`, r.src.endsWith(`zonal/animations/${ANIM.period}/wy${ANIM.wy}/smoothed/${BASIN}_hypsomeswe_${ANIM.period}_smoothed_wy${ANIM.wy}.mp4`)
