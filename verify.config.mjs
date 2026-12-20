@@ -189,7 +189,8 @@ export default {
     }
     // State lines (#20): in both views, over the data (the raster and the
     // watershed fills and lines), under the open basin's outline, and all 107
-    // shared borders loaded. Nothing exposes the map, but every style.load
+    // shared borders and the lower 48's outline loaded, with CARTO's own
+    // country border hidden so the edge is drawn only once. Nothing exposes the map, but every style.load
     // hands it to MCO.map.firstSymbolLayerId, so the probe wraps that and
     // switches the theme to catch it, three times: around the whole cycle.
     for (const q of ['', '&view=gridded']) {
@@ -205,19 +206,24 @@ export default {
         return { found: true, theme: document.documentElement.dataset.theme, at: at('state-line'),
           vis: m.getLayer('state-line') ? (m.getLayoutProperty('state-line', 'visibility') ?? 'visible') : null,
           color: m.getLayer('state-line') ? m.getPaintProperty('state-line', 'line-color') : null,
-          swe: at('swe'), fill: at('huc-fill'), line: at('huc-line'), selected: at('huc-selected') };
+          swe: at('swe'), fill: at('huc-fill'), line: at('huc-line'), selected: at('huc-selected'),
+          carto: ['boundary_country_outline', 'boundary_country_inner'].map(id => m.getLayer(id) ? m.getLayoutProperty(id, 'visibility') : 'absent') };
       });
-      const ok = (r) => r.found && r.at > -1 && r.vis === 'visible' && r.at > r.swe && r.at > r.fill && r.at > r.line && r.at < r.selected;
+      const ok = (r) => r.found && r.at > -1 && r.vis === 'visible' && r.at > r.swe && r.at > r.fill && r.at > r.line && r.at < r.selected && r.carto.every(v => v === 'none');
       const reads = [];
       for (let i = 0; i < 3; i++) {
+        // Cleared first, so the read waits for the new theme's style.load to
+        // hand the map back rather than catching the old style before setStyle.
+        await page.evaluate(() => { window.__probeMap = null; });
         await page.click('#btn-theme');
         await page.waitForFunction(() => window.__probeMap?.getLayer('state-line') && window.__probeMap.isStyleLoaded(), null, { timeout: 20000 }).catch(() => {});
         reads.push(await read());
       }
       const res = await fetch(new URL('data/state-lines.geojson', page.url())).catch(() => null);
-      const n = res && res.ok ? (await res.json()).features?.length : `INVALID ${res?.status}`;
-      check(`states (${q ? 'gridded' : 'basins'}): the state line shows over the data and under the open basin in every theme, its color following the theme, from 107 borders`,
-        reads.every(ok) && new Set(reads.map(r => r.color)).size > 1 && n === 107, JSON.stringify({ reads, n }));
+      const fs = res && res.ok ? (await res.json()).features : null;
+      const n = fs ? { borders: fs.filter(f => f.properties.pair !== 'outline').length, outline: fs.filter(f => f.properties.pair === 'outline').length } : `INVALID ${res?.status}`;
+      check(`states (${q ? 'gridded' : 'basins'}): the state line shows over the data and under the open basin in every theme, its color following the theme, from 107 borders and the outline, CARTO's country border hidden`,
+        reads.every(ok) && new Set(reads.map(r => r.color)).size > 1 && n.borders === 107 && n.outline === 1, JSON.stringify({ reads, n }));
       await close();
     }
     // Basins is the default view, listed first and elided from the URL; an

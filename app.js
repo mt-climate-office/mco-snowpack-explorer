@@ -617,10 +617,11 @@
       }, before);
     }
 
-    // State lines (data/state-lines.geojson, by scripts/build-states.sh): only
-    // the borders the lower 48 and DC share, as on the sustainable-fsa LFP
-    // Explorer, so a reader can tell which state a watershed or a stretch of
-    // raster is in (#20). The coast and the national border are the basemap's.
+    // State lines (data/state-lines.geojson, by scripts/build-states.sh): the
+    // borders the lower 48 and DC share, as on the sustainable-fsa LFP
+    // Explorer, and the lower 48's outside edge (national borders and coasts)
+    // drawn the same way, so a reader can tell which state a watershed or a
+    // stretch of raster is in (#20).
     // Always on, in both views: over the data, under the open basin's
     // outline, the stations and the labels. The kit's stateLine paint, read
     // on every style.load, so a theme switch follows.
@@ -631,6 +632,12 @@
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: MCO.map.overlayPaints().stateLine,
       }, 'huc-focus');
+    }
+    // CARTO draws its own country border near the top of the style, over the
+    // data and over this line, in a pale pink: hidden, so the lower 48's edge
+    // is drawn once, the same way as the borders inside it.
+    for (const id of ['boundary_country_outline', 'boundary_country_inner']) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
     }
 
     // The edge of the SNODAS grid (data/snodas-domain.geojson, traced from the
