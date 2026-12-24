@@ -42,11 +42,11 @@
   <!-- Favicons / app icons, hot-linked from the pinned kit tag (kit 0.9.0,
        decided 2026-10-08) so they version with the kit and can't drift. The
        navbar logo stays vendored in assets/. -->
-  <link rel="icon" type="image/png" sizes="32x32" href="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.0/assets/favicon-32.png">
-  <link rel="icon" type="image/png" sizes="16x16" href="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.0/assets/favicon-16.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.0/assets/apple-touch-icon.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.0/assets/icon-192.png">
-  <link rel="icon" type="image/png" sizes="512x512" href="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.0/assets/icon-512.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.1/assets/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.1/assets/favicon-16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.1/assets/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.1/assets/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.1/assets/icon-512.png">
 
   <!-- Open Graph / Twitter. The card image is a live screenshot that
        .github/workflows/pages.yml (the kit's og-preview) puts in
@@ -104,8 +104,8 @@
   <!-- House fonts: kit-hosted, declared in mco-theme.css. Preloaded so the
        first frame is already in Outfit — no system-font flash. Same @version
        as the theme CSS; crossorigin is required on font preloads. -->
-  <link rel="preload" href="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.0/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.0/fonts/space-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.1/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.1/fonts/space-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
 
   <!-- MapLibre GL 6.11.2 (kit 0.8.0+; 5.18.0 carried the critical
        attribution-control XSS GHSA-jrc7-96c5-q579). 6.x is ES-modules only:
@@ -124,10 +124,10 @@
       integrity="sha384-ntw3zEt6rcVML7jDK0ULmHa5hxLB23afsPqzqfY+gLgMfAkbFCnCgPpkZvV5mmZX"
       crossorigin="anonymous">
 
-  <!-- mco-web-style @3.0.0 — tokens, reset, a11y utilities, navbar/panel/toast/
+  <!-- mco-web-style @3.0.1 — tokens, reset, a11y utilities, navbar/panel/toast/
        tooltip/modal shells, MapLibre control polish, and the high-contrast
        theme this page had no values for. -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.0/theme/mco-theme.css"
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.1/theme/mco-theme.css"
         integrity="sha384-NxShtUPmhpUmIOS2vD8fLSU7w6CZsgWha2Z/kCDwpeFDMmpZzzn2Pue+bj10l6Vr"
         crossorigin="anonymous">
 
@@ -854,17 +854,17 @@
 <script src="https://cdn.jsdelivr.net/npm/flatgeobuf@3.38.0/dist/flatgeobuf-geojson.min.js"
         integrity="sha384-qaUb9sZ45HYxNQezOWPyOMTRR7yph9xtoAW8TyJGHen5BcUmaBIcDil9Yj48HGav"
         crossorigin="anonymous"></script>
-<!-- mco-web-style @3.0.0 (window.MCO / MCO.map). cog-protocol.js is the
+<!-- mco-web-style @3.0.1 (window.MCO / MCO.map). cog-protocol.js is the
      KIT's copy. SRI hashes are snippets/head.html's for this exact tag. No
      mco-palette.js: this app's data ramp is the USDM category scale,
      app-owned, and it draws no station markers. -->
-<script src="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.0/core/mco-core.js"
-        integrity="sha384-1bZn1DRvIyMi5puZMrihsJu1rGKd2W7Ne/g1uXqegWPZj/0LV8WZnNJjQoh8buMy"
+<script src="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.1/core/mco-core.js"
+        integrity="sha384-qrH6PsGzCImgQ0SU10Jort9ArsQosq+uNtCJzs3rtRxBTVV13ye39qDUyIvStq2Z"
         crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.0/map/mco-map.js"
+<script src="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.1/map/mco-map.js"
         integrity="sha384-e0qIyit6dZojkXI677UlnDsT21wfxDYDRH6tisxwamJWoUkFoM+T6A3YgkEs6KtE"
         crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.0/map/cog-protocol.js"
+<script src="https://cdn.jsdelivr.net/gh/mt-climate-office/mco-web-style@3.0.1/map/cog-protocol.js"
         integrity="sha384-lwN2FaUyI4JiDktg2vvSnSVAZ0izKJ9v7Uz/b+p6Z0d3P73PYZFMJoCBVtu3VeU8"
         crossorigin="anonymous"></script>
 
